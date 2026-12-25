@@ -2,7 +2,7 @@
 const CACHE = 'noor-pwa-3.70-v1';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './pwa-shim.js',
-  './quran.js', './hisn.js', './hadith.js', './hadith-extra.js', './tafsir.js', './asbab.js',
+  './quran.js', './hisn.js', './hadith.js', './hadith-extra.js', './tafsir.js', './tafsir2.js', './asbab.js',
   './fonts/amiri.ttf', './fonts/amiri-bold.ttf', './fonts/scheherazade.ttf',
   './fonts/scheherazade-bold.ttf', './fonts/ui.ttf', './fonts/ui-bold.ttf',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
