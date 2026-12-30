@@ -42,7 +42,7 @@ window.NoorSpeech={
  },
  startGoogleWindow:function(){this.start()},
  cancel:function(){try{if(rec)rec.abort()}catch(e){}},
- openVoiceSettings:function(){alert('على الآيفون: الإعدادات ← الخصوصية والأمان ← الميكروفون، وفعّل سفاري/نُور. لو التعرف الصوتي مش متاح في سفاري، اكتب أمرك في خانة الكتابة.')},
+ openVoiceSettings:function(){var m='الإعدادات ← الخصوصية والأمان ← الميكروفون، وفعّل سفاري/نُور. لو التعرف الصوتي مش متاح في سفاري، اكتب أمرك في خانة الكتابة.';if(window.noorConfirm)noorConfirm({title:'إذن الميكروفون على الآيفون',body:m,ok:'حسنًا',hideCancel:true});else if(window.toast)toast(m)},
  openAppSettings:function(){this.openVoiceSettings()}
 };
 /* Backup via file download / share / picker */
@@ -155,6 +155,25 @@ function banner(){
  document.getElementById('pwaBannerOff').onclick=function(){LS.setItem('noor_pwa_banner_off','1');d.remove()};
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',banner);else banner();
-if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}
+/* 4.02: never trap the user in an old cached version. Check for a
+   new service worker on load and whenever the app returns to the
+   foreground; when the new worker takes control, reload once so the
+   fresh shell (and sign-in fix) actually runs. localStorage/data
+   are untouched by a reload. */
+if('serviceWorker' in navigator){
+ var hadController=!!navigator.serviceWorker.controller;
+ navigator.serviceWorker.addEventListener('controllerchange',function(){
+  if(!hadController)return;
+  try{if(sessionStorage.getItem('noor_sw_reloaded'))return;
+   sessionStorage.setItem('noor_sw_reloaded','1')}catch(e){}
+  location.reload()});
+ window.addEventListener('load',function(){
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(reg){
+   var check=function(){reg.update().catch(function(){})};
+   check();
+   document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState==='visible')check()});
+  }).catch(function(){})});
+}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
 })();
