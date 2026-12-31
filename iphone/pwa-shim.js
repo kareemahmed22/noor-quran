@@ -90,7 +90,10 @@ window.noorAdhanPage=function(prayerName,atMs,test){
    '<p style="color:#b9c4b8;font-size:13px">على الآيفون الصفحة دي بتفتح والتطبيق مفتوح؛ سفاري ما يقدرش يصحّي تطبيق مقفول وقت الصلاة.</p>';
   document.body.appendChild(d);
   try{if(adhanAudio)adhanAudio.pause();
-   var VOICES={abdulbasit_hq:['https://cdn.jsdelivr.net/gh/Kiwifu/adhan-mp3@main/Abdulbasit_Abdusamad_4_-_Egypt_%28%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%A8%D8%A7%D8%B3%D8%B7_%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%B5%D9%85%D8%AF_-_%D9%85%D8%B5%D8%B1%29.mp3',1.5,'الشيخ عبد الباسط عبد الصمد'],
+   /* 4.05: optional 4th entry = Fajr cut («الصلاة خير من النوم»,
+      Fajr only); the 1st URL is the regular cut for other prayers. */
+   var VOICES={jazi:['https://cdn.jsdelivr.net/gh/kareemahmed22/noor-quran@main/voices/adhan-jazi-regular.mp3',0,'الشيخ محمد جازي عبدالله','https://cdn.jsdelivr.net/gh/kareemahmed22/noor-quran@main/voices/adhan-jazi-fajr.mp3'],
+    abdulbasit_hq:['https://cdn.jsdelivr.net/gh/Kiwifu/adhan-mp3@main/Abdulbasit_Abdusamad_4_-_Egypt_%28%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%A8%D8%A7%D8%B3%D8%B7_%D8%B9%D8%A8%D8%AF_%D8%A7%D9%84%D8%B5%D9%85%D8%AF_-_%D9%85%D8%B5%D8%B1%29.mp3',1.5,'الشيخ عبد الباسط عبد الصمد'],
     alafasy1:['https://cdn.aladhan.com/audio/adhans/a7.mp3',4.8,'مشاري راشد العفاسي — تسجيل ١'],
     alafasy2:['https://cdn.aladhan.com/audio/adhans/a9.mp3',0.8,'مشاري راشد العفاسي — تسجيل ٢'],
     alafasy_dubai:['https://cdn.aladhan.com/audio/adhans/a4.mp3',0,'مشاري راشد العفاسي — دبي وان'],
@@ -102,7 +105,7 @@ window.noorAdhanPage=function(prayerName,atMs,test){
      if(k&&/adhanVoice$/.test(k)){vid=JSON.parse(LS.getItem(k))||'default';break}}}catch(e){}
    if(vid==='abdulbasit')vid='abdulbasit_hq';
    var vv=VOICES[vid];
-   adhanAudio=new Audio(vv?vv[0]:'adhan.mp3');
+   adhanAudio=new Audio(vv?(fajr&&vv[3]?vv[3]:vv[0]):'adhan.mp3');
    if(vv){var stEl=document.getElementById('adhanPageStatus');
      if(stEl)stEl.textContent='الله أكبر، الله أكبر — الأذان شغال بصوت '+vv[2];
      adhanAudio.addEventListener('loadedmetadata',function(){
