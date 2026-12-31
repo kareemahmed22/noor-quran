@@ -1271,6 +1271,21 @@ html[data-theme="light"] .hm-ayah .ref{color:#f3ead2;background:linear-gradient(
 .pr-citybtn .ic{color:var(--gold2)}
 .pr-citybtn .cp-cur{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pr-citybtn .cp-change{color:var(--gold2);font-size:12.5px;font-weight:800;white-space:nowrap}
+/* 4.04: adhan-voice button on the prayer page itself — current voice
+   named on the button, one tap opens the picker sheet (Karim asked for
+   faster access instead of scrolling the long settings list). */
+.pr-voicerow{position:relative;display:flex;align-items:center;gap:10px;margin-top:10px;text-align:start}
+.pr-voicerow label{display:inline-flex;align-items:center;gap:6px;color:#cfe3d4;font-size:13.5px;font-weight:800;white-space:nowrap}
+.pr-voicerow label .ic{color:#f0d48a}
+.pr-voicebtn{flex:1;min-width:0;min-height:52px;display:flex;align-items:center;gap:8px;margin:0;padding:10px 14px;border-radius:14px;border:1px solid rgba(212,175,95,.65);background:linear-gradient(160deg,var(--card2),var(--card));color:var(--txt);font-family:inherit;font-size:15.5px;font-weight:800;cursor:pointer;text-align:start}
+.pr-voicebtn .ic{color:var(--gold2);flex:0 0 auto}
+.pr-voicebtn .pv-cur{flex:1;min-width:0}
+.pr-voicebtn .pv-cur b{display:block;line-height:1.45;overflow-wrap:break-word}
+.pr-voicebtn .pv-cur small{display:block;color:var(--gold2);font-size:12px;font-weight:700;line-height:1.5;overflow-wrap:break-word}
+.pr-voicebtn .pv-change{color:var(--gold2);font-size:12.5px;font-weight:800;white-space:nowrap}
+@media(max-width:380px){.pr-voicerow{flex-wrap:wrap}.pr-voicebtn{flex:1 1 100%}}
+#adhanVoiceScrim{position:fixed;inset:0;z-index:60;background:rgba(4,14,11,.72);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center}
+.av-list{overflow-y:auto;margin-top:6px;min-height:0;flex:1 1 auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding-bottom:2px}
 #cityScrim{position:fixed;inset:0;z-index:60;background:rgba(4,14,11,.72);backdrop-filter:blur(3px);display:flex;align-items:flex-end;justify-content:center}
 .city-sheet{width:100%;max-width:560px;max-height:88vh;max-height:88dvh;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(170deg,var(--card2),var(--card));border:1px solid var(--gold);border-bottom:0;border-radius:22px 22px 0 0;box-shadow:0 -12px 40px #000a;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
 .city-grab{width:44px;height:5px;border-radius:99px;background:var(--gold);opacity:.55;margin:0 auto 10px}
@@ -2097,7 +2112,7 @@ async function cloudUpsertProfile(){
  const fields={name:sv(session.name),email:sv(session.email),
   photo:sv(session.photo),lastSeenAt:tv(now),
   platform:sv(window.NoorAuth?"android":"web"),
-  appVersion:sv("4.03")};
+  appVersion:sv("4.04")};
  const masks=Object.keys(fields);
  if(!created){fields.createdAt=tv(now);masks.push("createdAt")}
  await cloudFs("users/"+fbAuth.uid,"PATCH",fields,masks)}
@@ -2119,7 +2134,7 @@ async function cloudPush(){
  cloudSetStatus("syncing");
  await cloudFs("users/"+fbAuth.uid+"/data/state","PATCH",
   {payload:sv(payload),updatedAt:tv(Date.now()),
-   appVersion:sv("4.03")},
+   appVersion:sv("4.04")},
   ["payload","updatedAt","appVersion"]);
  cloudSetTime("synced_at",Date.now());
  cloudSetStatus("on");return true}
@@ -3105,7 +3120,7 @@ function updBoxHtml(){
  const u=updState;
  if(!window.NoorUpdate)return'<p class="note">نسخة الويب بتتحدث بإعادة تحميل الصفحة، والتحديث التلقائي من جوه التطبيق متاح في نسخة أندرويد.</p>';
  if(u.phase==="checking")return'<p class="note">جاري فحص التحديث…</p>';
- if(u.phase==="uptodate")return'<p class="note">إنت على أحدث نسخة ✓ (إصدار '+esc(u.info&&u.info.currentVersionName||"4.03")+')</p><div class="toolbar"><button class="chip" onclick="updCheck(true)">فحص التحديث</button></div>';
+ if(u.phase==="uptodate")return'<p class="note">إنت على أحدث نسخة ✓ (إصدار '+esc(u.info&&u.info.currentVersionName||"4.04")+')</p><div class="toolbar"><button class="chip" onclick="updCheck(true)">فحص التحديث</button></div>';
  if(u.phase==="error")return'<p class="note">'+esc(updErrorText(u.info&&u.info.code))+'</p><div class="toolbar"><button class="chip" onclick="updCheck(true)">حاول تاني</button></div>';
  if(u.phase==="available"&&u.info){
   const i=u.info;
@@ -3486,7 +3501,7 @@ document.addEventListener("touchstart",e=>{if(e.touches&&e.touches[0])_lockTouch
 document.addEventListener("touchmove",e=>{
  if(_scrollLocks.size===0||!e.touches||!e.touches[0])return;
  const y=e.touches[0].clientY,dy=_lockTouchY==null?0:y-_lockTouchY;_lockTouchY=y;
- const sc=e.target&&e.target.closest?e.target.closest("#sidebar,.rd-sheet,.notif-list,.city-list,#signinGate,.noor-dlg"):null;
+ const sc=e.target&&e.target.closest?e.target.closest("#sidebar,.rd-sheet,.notif-list,.city-list,.av-list,#signinGate,.noor-dlg"):null;
  if(!sc){if(e.cancelable)e.preventDefault();return}
  const max=sc.scrollHeight-sc.clientHeight;
  if(max<=0||(sc.scrollTop<=0&&dy>0)||(sc.scrollTop>=max-1&&dy<0)){
@@ -3844,7 +3859,7 @@ function enterAnim(from,to,seq){
    reopen the mushaf over the new section, drops reader-focus and keyboard,
    and keeps prevView/view/navSeq consistent for the transition direction. */
 function beginNav(v){const from=view;
- closeSidebar(true);if(typeof closeNotifs==="function")closeNotifs(true);cancelFlip();
+ closeSidebar(true);if(typeof closeNotifs==="function")closeNotifs(true);if(typeof closeAdhanVoicePicker==="function")closeAdhanVoicePicker();cancelFlip();
  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
  document.body.classList.remove("reader-focus","side-open","focus-session");
  const seq=++navSeq;prevView=v;view=v;
@@ -6390,6 +6405,7 @@ function vPrayer(){stopCompass();
   <button class="pr-cal" onclick="go('calendar')">التقويم والصيام</button></div>
  <div class="pr-cityrow"><label>${icon("pin")} مكانك للأذان</label>
   <button class="pr-citybtn" onclick="openCityPicker()" aria-label="اختر مدينة مواقيت الصلاة">${icon("pin")}<span class="cp-cur">${esc(c[0])}</span><span class="cp-change">غيّر المدينة</span></button></div>
+ <div id="adhanVoiceBtnWrap">${adhanVoiceBtnHtml()}</div>
  <div class="pr-next-label">${icon("mosque")} الصلاة القادمة${info.next.tomorrow?" — فجر بكره":""} في ${esc(c[0])}</div>
  <div class="pr-name">${info.next.ar}</div>
  <div class="pr-time">${info.next.label}</div>
@@ -6505,9 +6521,51 @@ const ADHAN_VOICES=[
  {id:"madinah",name:"أذان المسجد النبوي — المدينة المنورة",size:"٣٫٠ ميجا",dur:"٣:٠٧",url:"https://upload.wikimedia.org/wikipedia/commons/7/7c/33937_ejaz215_call-to-prayer-from-the-prophet-s-mo.ogg",start:0.8,src:"Wikimedia Commons — CC BY 3.0"}];
 let adhanVoicePoll=null,adhanPreviewAudio=null,adhanPreviewId="";
 function adhanVoiceById(id){return ADHAN_VOICES.find(v=>v.id===id)||ADHAN_VOICES[0]}
+function currentAdhanVoiceId(st){
+ if(st===undefined)st=adhanStatus();
+ let sel=st?(st.voice||"default"):(store.get("adhanVoice","default")||"default");
+ if(sel==="nafees")sel="default";if(sel==="abdulbasit")sel="abdulbasit_hq";
+ return adhanVoiceById(sel).id}
+/* 4.04: prayer-page adhan-voice button + picker sheet. The button names
+   the current voice; one tap opens the same preview/choose list that
+   lives in the adhan card, in a bottom sheet over the prayer page. */
+function adhanVoiceBtnHtml(){
+ const v=adhanVoiceById(currentAdhanVoiceId());
+ return `<div class="pr-voicerow"><label>${icon("volume")} صوت الأذان</label>`
+  +`<button id="adhanVoiceBtn" class="pr-voicebtn" onclick="openAdhanVoicePicker()" aria-label="غيّر صوت الأذان، الصوت الحالي ${esc(v.name)}">`
+  +icon("volume")
+  +`<span class="pv-cur"><b>${esc(v.name)}</b>${v.sub?`<small>${esc(v.sub)}</small>`:""}</span>`
+  +`<span class="pv-change">غيّر الصوت ▾</span></button></div>`}
+function refreshAdhanVoiceBtn(){
+ const w=document.getElementById("adhanVoiceBtnWrap");if(!w)return;
+ w.innerHTML=adhanVoiceBtnHtml();iconize(w)}
+function openAdhanVoicePicker(){
+ closeAdhanVoicePicker();
+ const scrim=document.createElement("div");scrim.id="adhanVoiceScrim";
+ scrim.innerHTML='<div class="city-sheet" role="dialog" aria-modal="true" aria-label="اختر صوت الأذان">'
+  +'<div class="city-grab"></div>'
+  +'<div class="city-head"><h3>'+icon("volume")+' اختر صوت الأذان</h3>'
+  +'<button class="iconbtn" aria-label="إغلاق" onclick="closeAdhanVoicePicker()">'+icon("x")+'</button></div>'
+  +'<div class="av-list" id="adhanVoiceList">'+adhanVoicesHtml(adhanStatus())+'</div></div>';
+ scrim.addEventListener("click",e=>{if(e.target===scrim)closeAdhanVoicePicker()});
+ document.body.appendChild(scrim);
+ iconize(scrim);
+ lockPageScroll("adhanVoice")}
+function closeAdhanVoicePicker(){
+ const scrim=document.getElementById("adhanVoiceScrim");if(!scrim)return;
+ scrim.remove();unlockPageScroll("adhanVoice");
+ stopAdhanPreviewJs();
+ try{const st=adhanStatus();
+  if(st&&st.voicePreviewing&&window.NoorAdhan&&NoorAdhan.stopPreview)NoorAdhan.stopPreview()}catch(e){}}
+function refreshAdhanVoicePicker(){
+ const list=document.getElementById("adhanVoiceList");if(!list)return;
+ const y=list.scrollTop;
+ list.innerHTML=adhanVoicesHtml(adhanStatus());iconize(list);list.scrollTop=y}
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape")closeAdhanVoicePicker()});
 function adhanVoicesHtml(st){
  const native=!!st;
- let sel=native?(st.voice||"default"):(store.get("adhanVoice","default")||"default");if(sel==="nafees")sel="default";if(sel==="abdulbasit")sel="abdulbasit_hq";
+ const sel=currentAdhanVoiceId(st);
  const cached=native?String(st.voiceCached||"default").split(","):[];
  const dl=native?(st.voiceDownloading||""):"";
  const prog=native?(+st.voiceProgress||0):0;
@@ -6572,7 +6630,8 @@ function removeAdhanVoice(id){
  toast("اتحذف الصوت من جهازك");renderAdhanCard()}
 
 function renderAdhanCard(){const el=$("#adhanCard");if(!el)return;const st=adhanStatus();
- if(!st){el.innerHTML=`<h2>🔔 الأذان وقت الصلاة</h2><p class="note">الأذان وإشعار العد التنازلي بيشتغلوا في تطبيق أندرويد «نُور» حتى والتطبيق مقفول. على الآيفون تقدر تسمع المعاينة وتختار صوت المؤذن، وبيشتغل والتطبيق مفتوح وقت الصلاة.</p>${adhanVoicesHtml(null)}`;return}
+ if(!st){el.innerHTML=`<h2>🔔 الأذان وقت الصلاة</h2><p class="note">الأذان وإشعار العد التنازلي بيشتغلوا في تطبيق أندرويد «نُور» حتى والتطبيق مقفول. على الآيفون تقدر تسمع المعاينة وتختار صوت المؤذن، وبيشتغل والتطبيق مفتوح وقت الصلاة.</p>${adhanVoicesHtml(null)}`;
+  refreshAdhanVoiceBtn();refreshAdhanVoicePicker();return}
  const infoRow=(lbl,prayer,at)=>`<div class="row"><span class="lbl">${lbl}</span><b>${PRAYER_AR[prayer]||""} ${fmtClock(at)}</b><span class="rem">• ${fmtRemShort(at-Date.now())}</span></div>`;
  const anyRow=st.nextAnyAt?infoRow("الصلاة الجاية:",st.nextAnyPrayer,st.nextAnyAt):"";
  const nextRow=st.enabled&&st.nextAt?infoRow("الأذان الجاي:",st.nextPrayer,st.nextAt):"";
@@ -6601,6 +6660,7 @@ ${permRow(!!st.batteryExempt,"استثناء توفير البطارية","بع�
   <button class="chip" onclick="NoorAdhan.stop();toast('وقف الأذان');setTimeout(renderAdhanCard,500)">⏹ إيقاف الأذان</button>
  </div>
  <p class="note">الأذان بيشتغل حتى لو التطبيق مقفول أو الشاشة مقفولة، ومتجدول لعشر صلوات قدام وبيتجدد لوحده وبعد إعادة تشغيل الموبايل. ممكن تشوف أيقونة منبّه صغيرة فوق جنب الساعة، دي علامة إن أذان الصلاة الجاية متجدول، والدوس عليها بيفتح منبّه جهازك نفسه. وقت الأذان هتفتح صفحة أذان مخصصة فيها اسم الصلاة ونص الأذان ودعاء بعد الأذان وزر إيقاف كبير، حتى والشاشة مقفولة بقدر ما أندرويد يسمح، والدوس على إشعار الأذان بيفتحها. إشعار العد التنازلي صامت ومش بيصحّي الشاشة، وتقدر تقفله من المفتاح اللي فوق.</p>`;
+ refreshAdhanVoiceBtn();refreshAdhanVoicePicker();
 }
 function adhanToggle(on){saveAdhan({enabled:on});
  if(on){maybeAskNotifications();
@@ -6685,7 +6745,7 @@ function buildBackup(){
  delete storeDump.noor_fb_refresh;delete storeDump.noor_session;
  delete storeDump.noor_cloud_fallback;delete storeDump.noor_signin_diag;
  let native={};try{if(window.NoorBackup)native=JSON.parse(NoorBackup.nativeDump()||"{}")}catch(e){}
- const obj={app:"noor-quran",format:1,appVersion:"4.03",
+ const obj={app:"noor-quran",format:1,appVersion:"4.04",
   createdAt:new Date().toISOString(),data:{store:storeDump,native:native}};
  return{obj:obj,json:JSON.stringify(obj),summary:backupSummary(storeDump)}}
 function backupFilename(){const d=new Date(),p=n=>String(n).padStart(2,"0");
@@ -6908,7 +6968,7 @@ function vMore(){loadQ();const bms=store.get("bookmarks",[]),pbms=pageBookmarks(
  app.innerHTML=`
  <div class="card more-about">
   <div class="more-about-top"><div class="more-logo">${icon("moon")}</div>
-   <div><h2>نُور | القرآن</h2><div class="more-ver">إصدار 4.03 — رفيقك اليومي مع القرآن</div></div></div>
+   <div><h2>نُور | القرآن</h2><div class="more-ver">إصدار 4.04 — رفيقك اليومي مع القرآن</div></div></div>
   <p class="note">مصحف كامل وتفسير وأذان ومواقيت، حفظ وتسميع بصوتك ورفيق صوتي، حصن المسلم وقصص القرآن و«آية على مزاجك» ووضع أطفال — أغلبه بيشتغل من غير إنترنت ومن غير إعلانات.</p>
   <div class="more-chips"><span>أوفلاين</span><span>من غير إعلانات</span><span>7 قراء</span><span>604 صفحات</span></div>
   <button class="btn" onclick="openMoreFold('aboutFold')">عن التطبيق والمصادر</button>
@@ -6993,12 +7053,12 @@ function vMore(){loadQ();const bms=store.get("bookmarks",[]),pbms=pageBookmarks(
  <details class="more-fold" id="namesFold"><summary>${icon("star")} أسماء الله الحسنى<span class="chev">▾</span></summary><div class="fold-body"><div class="grid">
  ${NAMES.map((n,i)=>`<div class="name quran">${n}<small>${i+1}</small></div>`).join("")}</div></div></details>
 
- <details class="more-fold" id="aboutFold"><summary>${icon("info")} عن التطبيق والمصادر — إصدار 4.03<span class="chev">▾</span></summary><div class="fold-body">
+ <details class="more-fold" id="aboutFold"><summary>${icon("info")} عن التطبيق والمصادر — إصدار 4.04<span class="chev">▾</span></summary><div class="fold-body">
  <div class="abt-hero abt-anim">
   <div class="abt-logo">ن</div>
   <div class="abt-name">نُور | القرآن</div>
   <div class="abt-tag">مصحفك معاك… حتى من غير إنترنت</div>
-  <span class="abt-ver">إصدار 4.03</span>
+  <span class="abt-ver">إصدار 4.04</span>
  </div>
  <p class="abt-intro abt-anim" style="animation-delay:.06s">تطبيق قرآن بالعربي بيجمع اللي تحتاجه كل يوم في مكان واحد: مصحف وتفسير وتلاوة، أذان ومواقيت وقبلة، أذكار وحفظ وتسميع، وقسم رمضان. خفيف، أغلبه أوفلاين، ومن غير إعلانات، وتقدر تسجل بحساب Google عشان تقدمك يتزامن ويرجع لك على أي موبايل.</p>
  <div class="abt-owner abt-anim" style="animation-delay:.12s">
