@@ -2112,7 +2112,7 @@ async function cloudUpsertProfile(){
  const fields={name:sv(session.name),email:sv(session.email),
   photo:sv(session.photo),lastSeenAt:tv(now),
   platform:sv(window.NoorAuth?"android":"web"),
-  appVersion:sv("4.05")};
+  appVersion:sv("4.06")};
  const masks=Object.keys(fields);
  if(!created){fields.createdAt=tv(now);masks.push("createdAt")}
  await cloudFs("users/"+fbAuth.uid,"PATCH",fields,masks)}
@@ -2134,7 +2134,7 @@ async function cloudPush(){
  cloudSetStatus("syncing");
  await cloudFs("users/"+fbAuth.uid+"/data/state","PATCH",
   {payload:sv(payload),updatedAt:tv(Date.now()),
-   appVersion:sv("4.05")},
+   appVersion:sv("4.06")},
   ["payload","updatedAt","appVersion"]);
  cloudSetTime("synced_at",Date.now());
  cloudSetStatus("on");return true}
@@ -2817,7 +2817,7 @@ let gapTimer=null, gapAdvanceToken=0, gapOld=null, gapOldTimer=null;
 let gapOverlap=false, gapPlayStamp=0, gapLatency=0.18, gapAdvancedFor="";
 const GAP_PAD=0.015, GAP_FLOW=0.02;
 const gapSilCache={}, gapFileCache={};
-function gapKey(s,a){return reciter()[0]+":"+globalNo(s,a)}
+function gapKey(s,a){return ayahReciter()[0]+":"+globalNo(s,a)}
 function gapHeadPos(head){return Math.max(0,(head||0)-GAP_PAD)}
 function gapKillOld(){
  if(gapOldTimer){clearTimeout(gapOldTimer);gapOldTimer=null}
@@ -3120,7 +3120,7 @@ function updBoxHtml(){
  const u=updState;
  if(!window.NoorUpdate)return'<p class="note">نسخة الويب بتتحدث بإعادة تحميل الصفحة، والتحديث التلقائي من جوه التطبيق متاح في نسخة أندرويد.</p>';
  if(u.phase==="checking")return'<p class="note">جاري فحص التحديث…</p>';
- if(u.phase==="uptodate")return'<p class="note">إنت على أحدث نسخة ✓ (إصدار '+esc(u.info&&u.info.currentVersionName||"4.05")+')</p><div class="toolbar"><button class="chip" onclick="updCheck(true)">فحص التحديث</button></div>';
+ if(u.phase==="uptodate")return'<p class="note">إنت على أحدث نسخة ✓ (إصدار '+esc(u.info&&u.info.currentVersionName||"4.06")+')</p><div class="toolbar"><button class="chip" onclick="updCheck(true)">فحص التحديث</button></div>';
  if(u.phase==="error")return'<p class="note">'+esc(updErrorText(u.info&&u.info.code))+'</p><div class="toolbar"><button class="chip" onclick="updCheck(true)">حاول تاني</button></div>';
  if(u.phase==="available"&&u.info){
   const i=u.info;
@@ -3380,13 +3380,51 @@ const RECITERS=[
  ["ar.abdurrahmaansudais",192,"عبد الرحمن السديس"],
  ["ar.mahermuaiqly",128,"ماهر المعيقلي"],
  ["ar.minshawi",128,"محمد صديق المنشاوي"],
- ["ar.shaatree",128,"أبو بكر الشاطري"]];
+ ["ar.shaatree",128,"أبو بكر الشاطري"],
+ /* 4.06: Karim asked for Sheikh Mahmoud El Shahat Anwar and Sheikh
+    El Sayed Saeed. Both are Egyptian mujawwad reciters with NO
+    complete ayah-by-ayah murattal mushaf on any reliable CDN
+    (checked 2027-01-01: AlQuran Cloud 190 audio editions, mp3quran
+    248 reciters, Quran.com recitations — neither is there; the
+    Shahat edition that exists is his father Muhammad Anwar Shahat,
+    a different voice, not substituted). What exists is selected
+    full-surah mujawwad recordings streamed from Internet Archive
+    items (same pattern as tawashih): Shahat 50 surahs, Saeed 38.
+    Every one of the 88 direct-server links was verified responding
+    206 audio on 2027-01-01 (first byte median ~0.55s). So these two
+    are surah-level reciters: whole-surah playback + offline surah
+    download; ayah-clip features (ayah tap repeat, hifz, mood,
+    ruqyah, focus, ayah share voice) honestly stay on an ayah
+    reciter (ayahReciter) and the UI says so. No AI, no substitute
+    voice pretending to be them. */
+ ["surah.shahat",128,"محمود الشحات أنور (مجوّد)",{item:"Mahmoud-Shahat-Anwar",
+   hosts:["ia800903.us.archive.org/11","ia600903.us.archive.org/11"],
+   list:[1,2,3,5,6,11,12,13,18,19,20,21,27,31,32,33,35,36,41,42,44,46,49,50,53,55,56,62,63,66,67,75,83,87,90,91,92,93,102,103,105,106,107,108,109,110,111,112,113,114],
+   sizes:{1:4.5,2:275.9,3:33.6,5:46.3,6:38.3,11:32.5,12:48.6,13:30.3,18:59.0,19:38.7,20:79.0,21:39.2,27:47.6,31:53.0,32:17.2,33:44.1,35:47.8,36:31.8,41:36.8,42:52.9,44:16.8,46:44.4,49:42.1,50:8.1,53:11.3,55:18.7,56:18.3,62:7.7,63:9.1,66:58.7,67:16.1,75:14.4,83:8.2,87:7.4,90:4.6,91:15.9,92:8.9,93:1.8,102:1.5,103:0.7,105:1.1,106:0.9,107:1.3,108:0.7,109:1.4,110:0.9,111:0.9,112:0.5,113:0.9,114:0.9}}],
+ ["surah.saeed",64,"السيد سعيد (مجوّد)",{item:"019_20221105",
+   hosts:["ia801502.us.archive.org/10","ia601502.us.archive.org/10"],
+   list:[1,2,3,4,5,6,12,14,17,18,19,20,23,25,30,32,33,35,36,39,49,50,55,59,66,69,73,85,86,87,89,90,91,92,93,97,99,108],
+   sizes:{1:1.4,2:26.3,3:27.8,4:49.8,5:53.5,6:53.0,12:11.6,14:8.7,17:26.3,18:7.4,19:53.8,20:31.8,23:13.2,25:40.9,30:24.7,32:10.3,33:53.6,35:49.9,36:37.6,39:14.3,49:26.0,50:9.1,55:12.9,59:19.4,66:13.4,69:12.8,73:14.2,85:2.1,86:1.7,87:1.2,89:1.6,90:0.9,91:0.8,92:8.7,93:1.5,97:3.6,99:4.3,108:1.7}}]];
 function reciter(){const id=store.get("reciter","ar.alafasy");
  return RECITERS.find(r=>r[0]===id)||RECITERS[0]}
+function isSurahReciter(r){return !!(r&&r[3])}
+/* Ayah-clip features need an ayah-by-ayah reciter; for the two
+   surah-level mujawwad reciters they stay on Alafasy, named as such
+   wherever the voice is shown. */
+function ayahReciter(){const r=reciter();return isSurahReciter(r)?RECITERS[0]:r}
+function surahReciterHas(r,n){return isSurahReciter(r)&&r[3].list.includes(n)}
+function surahFileUrls(r,n){const f=String(n).padStart(3,"0")+".mp3";
+ const urls=r[3].hosts.map(h=>"https://"+h+"/items/"+r[3].item+"/"+f);
+ urls.push("https://archive.org/download/"+r[3].item+"/"+f);return urls}
+function surahFileUrl(r,n){
+ try{if(window.NoorAudio&&NoorAudio.localSurahPath){const lp=NoorAudio.localSurahPath(r[0],n);if(lp)return lp}}catch(e){}
+ return surahFileUrls(r,n)[0]}
 function setReciter(id){store.set("reciter",id);stopAudio();stopHifzAudio();
- toast("القارئ: "+reciter()[2]);if(view==="reader"&&curSurah)openSurah(curSurah,null,false);
+ const r=reciter();
+ toast(isSurahReciter(r)?"القارئ: "+r[2]+" — تلاوة مجوّدة للسورة كاملة، متاحة في "+r[3].list.length+" سورة"
+  :"القارئ: "+r[2]);if(view==="reader"&&curSurah)openSurah(curSurah,null,false);
  else if(view==="settings")vSettings();else if(view==="more")vMore()}
-function audioUrl(surah,ai){const g=globalNo(surah,ai),r=reciter();
+function audioUrl(surah,ai){const g=globalNo(surah,ai),r=ayahReciter();
  try{if(window.NoorAudio){const lp=NoorAudio.localPath(r[0],surah,g);if(lp)return lp}}catch(e){}
  return "https://cdn.islamic.network/quran/audio/"+r[1]+"/"+r[0]+"/"+g+".mp3"}
 function isLocalUrl(u){return u&&u.indexOf("file:")===0}
@@ -3399,6 +3437,13 @@ let dlState=null;
 async function downloadSurah(n){const r=reciter(),count=Q[n-1].ayahs.length;
  if(!window.NoorAudio){toast("التنزيل متاح في تطبيق أندرويد");return}
  if(NoorAudio.isRunning()){toast("فيه تنزيل شغال دلوقتي");return}
+ if(isSurahReciter(r)){
+  if(!surahReciterHas(r,n)){toast(Q[n-1].name+" مش متاحة بصوت "+r[2]+" — المتاح "+r[3].list.length+" سورة مجوّدة");return}
+  const mb=r[3].sizes[n]||0;
+  if(mb>20&&!await noorConfirm({title:"تنزيل تلاوة مجوّدة كبيرة",body:"سورة "+Q[n-1].name+" بصوت "+r[2]+" حجمها "+mb.toFixed(1)+" ميجا. تنزّلها؟",ok:"نزّلها"}))return;
+  dlState={edition:r[0],surah:n,done:0,total:100,surahFile:true};
+  NoorAudio.downloadSurahFile(r[0],n,surahFileUrls(r,n).join("\n"));
+  toast("بدأ تنزيل "+Q[n-1].name+" بصوت "+r[2]+" ⬇");renderDlBar();return}
  const est=estMB(count,r[1]);
  if(est>20&&!await noorConfirm({title:"تنزيل سورة كبيرة",body:"سورة "+Q[n-1].name+" كبيرة ("+count+" آية) وحجمها التقريبي "+est.toFixed(0)+" ميجا بصوت "+r[2]+". تنزّلها؟",ok:"نزّلها"}))return;
  dlState={edition:r[0],surah:n,done:0,total:count};
@@ -3420,7 +3465,7 @@ function renderDlBar(){const el=document.getElementById("dlbar");if(!el)return;
  if(!dlState){el.innerHTML="";return}
  const pct=dlState.total?Math.round(dlState.done/dlState.total*100):0;
  el.innerHTML=`<div class="player" style="position:static"><span>⬇</span>
- <span style="flex:1">تنزيل ${esc(Q[dlState.surah-1].name)}: آية ${dlState.done} من ${dlState.total} (${pct}٪)
+ <span style="flex:1">تنزيل ${esc(Q[dlState.surah-1].name)}: ${dlState.surahFile?pct+"٪":"آية "+dlState.done+" من "+dlState.total+" ("+pct+"٪)"}
  <span class="progress" style="display:block;margin-top:6px"><i style="width:${pct}%"></i></span></span>
  <button class="chip" onclick="NoorAudio.cancel()">إلغاء</button></div>`}
 async function deleteDownload(edition,surah){if(!await noorConfirm({title:"حذف التلاوة",body:"تحذف التلاوة المحمّلة دي من جهازك؟",ok:"احذف",danger:true}))return;
@@ -5357,9 +5402,12 @@ function openSurah(n,scrollAyah,push=true){loadQ();stopCompass();if(rdSheetOpen)
   <div class="lbl">🎙 القارئ</div>
   <select aria-label="اختيار القارئ" onchange="setReciter(this.value)">
    ${RECITERS.map(r=>`<option value="${r[0]}" ${r[0]===reciter()[0]?"selected":""}>${r[2]}</option>`).join("")}</select>
+  ${isSurahReciter(reciter())?`<p class="note" style="margin:6px 0 0">تلاوة مجوّدة للسورة كاملة بصوت ${esc(reciter()[2])}، متاحة في ${reciter()[3].list.length} سورة من الأرشيف ومحتاجة نت أو تنزيل. مقاطع الآية آية (الحفظ والرقية ومشاركة الآية) بصوت ${esc(ayahReciter()[2])}.</p>`:""}
   ${dl&&dl.complete
     ?`<button class="rd-wide" onclick="toast('السورة دي محمّلة على جهازك (${fmtMB(dl.bytes)}) وبتشتغل من غير نت ✓')">⬇ محمّلة أوفلاين ✓ — ${fmtMB(dl.bytes)}</button>`
-    :`<button class="rd-wide" onclick="closeReaderSheet();downloadSurah(${n})">⬇ تنزيل التلاوة أوفلاين (~${estMB(s.ayahs.length,reciter()[1]).toFixed(1)} ميجا)${dl?" — تكملة "+dl.files+" آية نزلت":""}</button>`}
+    :isSurahReciter(reciter())&&!surahReciterHas(reciter(),n)
+    ?`<button class="rd-wide" onclick="toast('${esc(s.name)} مش متاحة بصوت ${esc(reciter()[2])} — المتاح ${reciter()[3].list.length} سورة مجوّدة')">⬇ مش متاحة بصوت الشيخ في السورة دي</button>`
+    :`<button class="rd-wide" onclick="closeReaderSheet();downloadSurah(${n})">⬇ تنزيل التلاوة أوفلاين (${isSurahReciter(reciter())?(reciter()[3].sizes[n]||0).toFixed(1):"~"+estMB(s.ayahs.length,reciter()[1]).toFixed(1)} ميجا)${dl&&!isSurahReciter(reciter())?" — تكملة "+dl.files+" آية نزلت":""}</button>`}
   <div class="lbl">حجم خط الآيات</div>
   <div class="rd-stepper"><button onclick="fontSize(2)" aria-label="تكبير الخط">A+</button>
    <span class="val"><span id="rdAfsVal">${afs}</span><small>حجم الخط الحالي</small></span>
@@ -5423,6 +5471,7 @@ function readerPlayToggle(){
  if(playing!=null&&playing.s===curSurah){togglePause();return}
  playSurah()}
 function readerStepAyah(d){if(playing==null){toast("شغّل التلاوة الأول");return}
+ if(playing.file){toast("دي تلاوة مجوّدة للسورة كاملة — مفيش تنقل آية آية بصوت الشيخ");return}
  const nx=playing.a+d,total=Q[playing.s-1].ayahs.length;
  if(nx<0||nx>=total){toast(d>0?"دي آخر آية في السورة":"دي أول آية في السورة");return}
  playAyah(nx,false)}
@@ -5446,7 +5495,7 @@ function syncReaderBar(){syncPageBar();const b=$("#rdPlayBtn");if(!b)return;
  b.setAttribute("aria-label",live?(audioPaused?"استئناف التلاوة":"إيقاف مؤقت"):"تشغيل السورة");
  const cur=$("#rdCur");
  if(cur&&curSurah!=null)cur.textContent=live
-  ?Q[curSurah-1].name+" • الآية "+(playing.a+1)+" من "+Q[curSurah-1].ayahs.length+(audioPaused?" • موقوف مؤقتًا":"")
+  ?(playing.file?Q[curSurah-1].name+" • تلاوة مجوّدة كاملة":Q[curSurah-1].name+" • الآية "+(playing.a+1)+" من "+Q[curSurah-1].ayahs.length)+(audioPaused?" • موقوف مؤقتًا":"")
   :Q[curSurah-1].name+" • "+Q[curSurah-1].ayahs.length+" آية"}
 function updateReaderProgress(){
  const bar=document.querySelector("#readerProgress i");if(!bar)return;
@@ -5491,17 +5540,50 @@ function playAyahAt(s,i,queue){
  gapPrepareQueueNext();gapStartWatcher();syncMoodPlayUI();
 }
 function playAyah(i,single=true){
+ const r=reciter();
+ if(isSurahReciter(r)){playSurahFile(curSurah,i>0);return}
  if(single){playAyahAt(curSurah,i,null)}
  else{const q=[];for(let k=i;k<Q[curSurah-1].ayahs.length;k++)q.push({s:curSurah,a:k});playAyahAt(curSurah,i,q)}
 }
+/* 4.06: whole-surah mujawwad playback (Shahat / Saeed). One file per
+   surah, streamed from the archive direct server with alternate +
+   archive.org fallback on error; downloaded file plays offline. */
+let surahFileTry=null;
+function playSurahFile(n,fromAyah){
+ const r=reciter();
+ if(!surahReciterHas(r,n)){
+  toast(Q[n-1].name+" مش متاحة بصوت "+r[2]+" — المتاح "+r[3].list.length+" سورة مجوّدة، اختر سورة منها أو قارئ مرتل");return}
+ if(fromAyah)toast("تلاوة مجوّدة للسورة كاملة بصوت "+r[2]+" — مفيش مقاطع آية آية بصوته، فهتبدأ من أول السورة");
+ moodAudio=null;gapStopWatcher();gapNext=null;gapAdvancedFor="";gapKillOld();
+ const local=(()=>{try{return window.NoorAudio&&NoorAudio.localSurahPath?NoorAudio.localSurahPath(r[0],n):""}catch(e){return ""}})();
+ surahFileTry={r:r,n:n,urls:local?[local]:surahFileUrls(r,n),i:0};
+ audio.src=surahFileTry.urls[0];audio.playbackRate=1;
+ playing={s:n,a:0,file:true};audioPaused=false;playQueue=null;
+ const p=$("#player");
+ if(p){p.classList.remove("hide");document.body.classList.add("has-player");
+  $("#pinfo").textContent="جاري تحميل التلاوة… "+r[2]+" — "+Q[n-1].name;
+  const b=$("#ppause");if(b)b.textContent="⏸ إيقاف مؤقت"}
+ syncReaderBar();
+ const pr=audio.play();
+ if(pr&&pr.catch)pr.catch(()=>surahFileFallback());
+}
+function surahFileFallback(){
+ if(!surahFileTry||playing==null||!playing.file)return false;
+ surahFileTry.i++;
+ if(surahFileTry.i>=surahFileTry.urls.length){
+  toast("تعذر تحميل التلاوة — محتاجة نت، أو نزّل السورة أوفلاين من «المزيد» في شريط القراءة");
+  surahFileTry=null;stopAudio();return true}
+ audio.src=surahFileTry.urls[surahFileTry.i];
+ const pr=audio.play();if(pr&&pr.catch)pr.catch(()=>surahFileFallback());
+ return true}
 function playSurah(){playAyah(0,false)}
 function togglePause(){if(playing==null)return;
  if(audio.paused){audio.play().catch(()=>toast("تعذر استئناف الصوت"));audioPaused=false}
  else{audio.pause();audioPaused=true;gapKillOld()}
  const b=$("#ppause");if(b)b.textContent=audioPaused?"▶ استئناف":"⏸ إيقاف مؤقت";syncReaderBar();syncMoodPlayUI()}
-function stopAudio(){moodAudio=null;gapStopWatcher();gapNext=null;gapAdvancedFor="";gapKillOld();try{preAudio.pause();preAudio.removeAttribute("src")}catch(e){}audio.pause();audio.removeAttribute("src");playQueue=null;playing=null;audioPaused=false;highlight();const p=$("#player");if(p)p.classList.add("hide");document.body.classList.remove("has-player");syncReaderBar();syncMoodPlayUI()}
+function stopAudio(){moodAudio=null;surahFileTry=null;gapStopWatcher();gapNext=null;gapAdvancedFor="";gapKillOld();try{preAudio.pause();preAudio.removeAttribute("src")}catch(e){}audio.pause();audio.removeAttribute("src");playQueue=null;playing=null;audioPaused=false;highlight();const p=$("#player");if(p)p.classList.add("hide");document.body.classList.remove("has-player");syncReaderBar();syncMoodPlayUI()}
 function highlight(){document.querySelectorAll(".ay.playing,.pay.playing").forEach(e=>e.classList.remove("playing"));
- if(playing!=null){const el=document.querySelector('.ay[data-s="'+playing.s+'"][data-a="'+playing.a+'"],.pay[data-s="'+playing.s+'"][data-a="'+playing.a+'"]');
+ if(playing!=null&&!playing.file){const el=document.querySelector('.ay[data-s="'+playing.s+'"][data-a="'+playing.a+'"],.pay[data-s="'+playing.s+'"][data-a="'+playing.a+'"]');
   if(el){el.classList.add("playing");el.scrollIntoView({block:"center",behavior:"smooth"})}}
  syncReaderBar();if(view==="reader")updateReaderProgress()}
 function attachAudioHandlers(){
@@ -5512,8 +5594,11 @@ function attachAudioHandlers(){
   else if(moodAudio){if(moodRepeat){const q=moodQueueOf(moodAudio);playAyahAt(q[0].s,q[0].a,q)}
    else{stopAudio();toast("خلصت الآية 🌙")}}
   else{gapStopWatcher();playing=null;highlight();const p=$("#player");if(p)p.classList.add("hide");document.body.classList.remove("has-player");syncReaderBar()}};
- audio.onplaying=()=>{const p=$("#pinfo");if(p&&playing!=null)p.textContent=reciter()[2]+" — "+Q[playing.s-1].name+" الآية "+(playing.a+1)+(isLocalUrl(audio.src)?" • أوفلاين ✓":"");syncMoodPlayUI()};
- audio.onerror=()=>{if(hzAudio){toast("تعذر تحميل الصوت — التلاوة محتاجة نت");stopHifzAudio()}
+ audio.onplaying=()=>{const p=$("#pinfo");if(p&&playing!=null)p.textContent=playing.file
+   ?reciter()[2]+" — "+Q[playing.s-1].name+" (تلاوة مجوّدة كاملة)"+(isLocalUrl(audio.src)?" • أوفلاين ✓":"")
+   :ayahReciter()[2]+" — "+Q[playing.s-1].name+" الآية "+(playing.a+1)+(isLocalUrl(audio.src)?" • أوفلاين ✓":"");syncMoodPlayUI()};
+ audio.onerror=()=>{if(playing!=null&&playing.file){surahFileFallback();return}
+  if(hzAudio){toast("تعذر تحميل الصوت — التلاوة محتاجة نت");stopHifzAudio()}
   else if(playing!=null){toast(isLocalUrl(audio.src)?"تعذر تشغيل الملف المحمّل":(moodAudio?"تعذر تحميل الآية — الصوت محتاج إنترنت، أو نزّل السورة أوفلاين من المصحف":"تعذر تحميل الصوت — التلاوة محتاجة نت أو تنزيل أوفلاين"));stopAudio()}}}
 attachAudioHandlers();
 let NORMQ=null,NORMH=null,NORMHISN=null,NORMHX=null,pendingHadithId=null;
@@ -6745,7 +6830,7 @@ function buildBackup(){
  delete storeDump.noor_fb_refresh;delete storeDump.noor_session;
  delete storeDump.noor_cloud_fallback;delete storeDump.noor_signin_diag;
  let native={};try{if(window.NoorBackup)native=JSON.parse(NoorBackup.nativeDump()||"{}")}catch(e){}
- const obj={app:"noor-quran",format:1,appVersion:"4.05",
+ const obj={app:"noor-quran",format:1,appVersion:"4.06",
   createdAt:new Date().toISOString(),data:{store:storeDump,native:native}};
  return{obj:obj,json:JSON.stringify(obj),summary:backupSummary(storeDump)}}
 function backupFilename(){const d=new Date(),p=n=>String(n).padStart(2,"0");
@@ -6888,6 +6973,7 @@ function audioSettingsCard(){
  <label class="note">قارئ التلاوة</label>
  <select onchange="setReciter(this.value)" aria-label="قارئ التلاوة">
  ${RECITERS.map(r=>`<option value="${r[0]}" ${r[0]===reciter()[0]?"selected":""}>${r[2]}</option>`).join("")}</select>
+ ${isSurahReciter(reciter())?`<p class="note">تلاوة مجوّدة للسورة كاملة بصوت ${esc(reciter()[2])}، متاحة في ${reciter()[3].list.length} سورة بتتبث من Internet Archive ومحتاجة نت أو تنزيل أوفلاين. مقاطع الآية آية (الحفظ والرقية ومشاركة الآية) بصوت ${esc(ayahReciter()[2])} لأن مفيش مصحف آية آية بصوت الشيخ.</p>`:""}
  <h3 class="section-title">${icon("download")} التلاوات المحمّلة أوفلاين</h3>
  ${(()=>{const ds=downloadsList();
    if(!window.NoorAudio)return '<p class="note">تنزيل التلاوة أوفلاين متاح في تطبيق أندرويد، سورة سورة باختيارك.</p>';
@@ -6895,7 +6981,7 @@ function audioSettingsCard(){
    const tot=ds.reduce((a,d)=>a+d.bytes,0);
    return '<p class="note">إجمالي المحمّل على جهازك: <b style="color:var(--gold2)">'+fmtMB(tot)+'</b></p>'
     +ds.sort((a,b)=>a.surah-b.surah).map(d=>{const rn=(RECITERS.find(r=>r[0]===d.edition)||[])[2]||d.edition;
-     return `<div class="swrow"><span>${esc(Q[d.surah-1].name)}<br><small class="note">${esc(rn)} • ${fmtMB(d.bytes)}${d.complete?" • كاملة ✓":" • ناقصة ("+d.files+" آية) — كمّلها من شاشة السورة"}</small></span>
+     return `<div class="swrow"><span>${esc(Q[d.surah-1].name)}<br><small class="note">${esc(rn)} • ${fmtMB(d.bytes)}${d.complete?" • كاملة ✓":(RECITERS.find(r=>r[0]===d.edition)||[])[3]?" • ناقصة — كمّلها من شاشة السورة":" • ناقصة ("+d.files+" آية) — كمّلها من شاشة السورة"}</small></span>
      <button class="chip" onclick="deleteDownload('${d.edition}',${d.surah})">حذف</button></div>`}).join("")})()}
  ${clickSoundHtml()}
  <div style="margin-top:14px">${vcVoiceSettingsHtml()}</div>
@@ -6968,7 +7054,7 @@ function vMore(){loadQ();const bms=store.get("bookmarks",[]),pbms=pageBookmarks(
  app.innerHTML=`
  <div class="card more-about">
   <div class="more-about-top"><div class="more-logo">${icon("moon")}</div>
-   <div><h2>نُور | القرآن</h2><div class="more-ver">إصدار 4.05 — رفيقك اليومي مع القرآن</div></div></div>
+   <div><h2>نُور | القرآن</h2><div class="more-ver">إصدار 4.06 — رفيقك اليومي مع القرآن</div></div></div>
   <p class="note">مصحف كامل وتفسير وأذان ومواقيت، حفظ وتسميع بصوتك ورفيق صوتي، حصن المسلم وقصص القرآن و«آية على مزاجك» ووضع أطفال — أغلبه بيشتغل من غير إنترنت ومن غير إعلانات.</p>
   <div class="more-chips"><span>أوفلاين</span><span>من غير إعلانات</span><span>7 قراء</span><span>604 صفحات</span></div>
   <button class="btn" onclick="openMoreFold('aboutFold')">عن التطبيق والمصادر</button>
@@ -7053,12 +7139,12 @@ function vMore(){loadQ();const bms=store.get("bookmarks",[]),pbms=pageBookmarks(
  <details class="more-fold" id="namesFold"><summary>${icon("star")} أسماء الله الحسنى<span class="chev">▾</span></summary><div class="fold-body"><div class="grid">
  ${NAMES.map((n,i)=>`<div class="name quran">${n}<small>${i+1}</small></div>`).join("")}</div></div></details>
 
- <details class="more-fold" id="aboutFold"><summary>${icon("info")} عن التطبيق والمصادر — إصدار 4.05<span class="chev">▾</span></summary><div class="fold-body">
+ <details class="more-fold" id="aboutFold"><summary>${icon("info")} عن التطبيق والمصادر — إصدار 4.06<span class="chev">▾</span></summary><div class="fold-body">
  <div class="abt-hero abt-anim">
   <div class="abt-logo">ن</div>
   <div class="abt-name">نُور | القرآن</div>
   <div class="abt-tag">مصحفك معاك… حتى من غير إنترنت</div>
-  <span class="abt-ver">إصدار 4.05</span>
+  <span class="abt-ver">إصدار 4.06</span>
  </div>
  <p class="abt-intro abt-anim" style="animation-delay:.06s">تطبيق قرآن بالعربي بيجمع اللي تحتاجه كل يوم في مكان واحد: مصحف وتفسير وتلاوة، أذان ومواقيت وقبلة، أذكار وحفظ وتسميع، وقسم رمضان. خفيف، أغلبه أوفلاين، ومن غير إعلانات، وتقدر تسجل بحساب Google عشان تقدمك يتزامن ويرجع لك على أي موبايل.</p>
  <div class="abt-owner abt-anim" style="animation-delay:.12s">
@@ -7080,7 +7166,7 @@ function vMore(){loadQ();const bms=store.get("bookmarks",[]),pbms=pageBookmarks(
  <details class="abt-src"><summary>${icon("scroll")} مصادر المحتوى<span class="chev">▾</span></summary><div class="abt-src-body">
  <p class="note">المصحف كاملًا بالنص العثماني والتفسير الميسر مضمّن جوه التطبيق وبيشتغل من غير نت،
  والأذكار والمواقيت والقبلة وأسماء الله كمان أوفلاين.
- التلاوة بسبعة قراء (العفاسي والحصري وعبد الباسط والسديس والمعيقلي والمنشاوي والشاطري)
+ التلاوة بسبعة قراء مرتلين آية آية (العفاسي والحصري وعبد الباسط والسديس والمعيقلي والمنشاوي والشاطري) وقارئين مجوّدين للسورة كاملة: الشيخ محمود الشحات أنور (50 سورة) والشيخ السيد سعيد (38 سورة)، تسجيلاتهما بتتبث من Internet Archive ومحتاجة نت أو تنزيل أوفلاين، ومفيش لهما مصحف آية آية متاح فمقاطع الآية (الحفظ والرقية ومشاركة الآية) بصوت قارئ مرتل كما هو مكتوب عند الاختيار
  بتتشغل أونلاين آية آية من Islamic Network CDN، وتقدر تنزّل أي سورة أوفلاين باختيارك.
  نص المصحف من AlQuran Cloud (quran-uthmani)، وتقسيم الصفحات 604 صفحة (مصحف المدينة) من بيانات AlQuran Cloud واتحقق منه بعينات معروفة.
  التفسير الموسع: تفسير السعدي (تيسير الكريم الرحمن) من Quran.com API، مضمّن كاملًا أوفلاين، والآيات المفسرة ضمن ما قبلها موضحة كده.
@@ -8258,7 +8344,7 @@ function vShare(){
   <div class="sptrack"><div class="spfill" id="shareProgFill"></div></div>
   <button class="chip spcancel" id="shareProgCancel" onclick="shareCancelDo()">✕ إلغاء التجهيز</button>
  </div>
- <p class="note" id="shareStatus" style="margin-top:14px">الفيديو بالمقاس اللي اخترته بصوت ${esc(reciter()[2])} (قارئ حقيقي من قراء التطبيق) على بطاقة نُور، ويتشارك على واتساب وكل المنصات. التجهيز سريع وبشريط تقدم، والسكوت في أول التلاوة وآخرها بيتقص فالفيديو بيخلص بعد الآية على طول. الصورة بتتولد على جهازك بالنص العثماني كاملًا مع مرجع الآية ولينك التحميل.</p>
+ <p class="note" id="shareStatus" style="margin-top:14px">الفيديو بالمقاس اللي اخترته بصوت ${esc(ayahReciter()[2])}${isSurahReciter(reciter())?" (مقاطع الآية آية بصوت مرتل، لأن تلاوة "+esc(reciter()[2])+" مجوّدة للسورة كاملة)":""} (قارئ حقيقي من قراء التطبيق) على بطاقة نُور، ويتشارك على واتساب وكل المنصات. التجهيز سريع وبشريط تقدم، والسكوت في أول التلاوة وآخرها بيتقص فالفيديو بيخلص بعد الآية على طول. الصورة بتتولد على جهازك بالنص العثماني كاملًا مع مرجع الآية ولينك التحميل.</p>
  </div>`;
 }
 function copyAyahText(){
@@ -8319,7 +8405,7 @@ function shareParts(){
  if(!shareState)return null;
  const{s,a,template,size}=shareState;
  return{s,a,template,size:size||"square",ayah:Q[s-1].ayahs[a],
-  ref:Q[s-1].name+"، الآية "+(a+1),url:audioUrl(s,a),rec:reciter()[2]}}
+  ref:Q[s-1].name+"، الآية "+(a+1),url:audioUrl(s,a),rec:ayahReciter()[2]}}
 function shareTextDo(){
  const p=shareParts();if(!p)return;
  const text="﴿"+p.ayah+"﴾\n"+p.ref+"\n— تطبيق نُور | القرآن\n"+NOOR_DL;
@@ -9852,12 +9938,12 @@ function syncMoodPlayUI(){
  btn.classList.toggle("live",cur&&!audioPaused);
  btn.innerHTML=icon(cur&&!audioPaused?"pause":"play")
   +"<span>"+(cur?(audioPaused?"استئناف الآية":"إيقاف مؤقت"):"تشغيل الآية")+"</span>";
- btn.setAttribute("aria-label",cur?(audioPaused?"استئناف تشغيل الآية":"إيقاف الآية مؤقتًا"):"تشغيل الآية بصوت "+reciter()[2]);
+ btn.setAttribute("aria-label",cur?(audioPaused?"استئناف تشغيل الآية":"إيقاف الآية مؤقتًا"):"تشغيل الآية بصوت "+ayahReciter()[2]);
  const st=document.getElementById("moodPlayStatus");
  if(st)st.textContent=cur
-  ?(audioPaused?"موقوف مؤقتًا":"جاري التلاوة")+" — "+reciter()[2]+" • "+Q[playing.s-1].name+"، الآية "+(playing.a+1)
+  ?(audioPaused?"موقوف مؤقتًا":"جاري التلاوة")+" — "+ayahReciter()[2]+" • "+Q[playing.s-1].name+"، الآية "+(playing.a+1)
    +(moodAudio.queue.length>1?" من "+(moodAudio.end+1):"")+(isLocalUrl(audio.src)?" • أوفلاين ✓":"")
-  :"اسمع الآية هنا بصوت "+reciter()[2]+" من غير ما تسيب البطاقة";
+  :"اسمع الآية هنا بصوت "+ayahReciter()[2]+" من غير ما تسيب البطاقة";
  const rep=document.getElementById("moodRepeatBtn");
  if(rep){rep.classList.toggle("on",moodRepeat);rep.setAttribute("aria-pressed",String(moodRepeat))}
  const stop=document.getElementById("moodStopBtn");
@@ -10045,7 +10131,7 @@ function focusNormSetup(){const d=focusData();
  else focusSetup.sel=Object.assign(focusDefaultSel(),focusSetup.sel);
  if(!focusSetup.reciterId)focusSetup.reciterId=d.prefs.reciterId||reciter()[0];
  return focusSetup}
-function focusReciterEntry(id){return RECITERS.find(r=>r[0]===id)||reciter()}
+function focusReciterEntry(id){const r=RECITERS.find(r=>r[0]===id);return (r&&!r[3])?r:ayahReciter()}
 function fromGlobalIdx(g){let n=g;for(let i=0;i<114;i++){
   if(n<Q[i].ayahs.length)return{s:i+1,a:n};n-=Q[i].ayahs.length}
  return{s:114,a:Q[113].ayahs.length-1}}
@@ -10132,7 +10218,7 @@ function focusSelHtml(){focusNormSetup();const sel=focusSetup.sel;
  ${body}
  ${focusSetup.type==="listen"?`<label class="note">القارئ</label>
  <select aria-label="قارئ جلسة الاستماع" onchange="focusSelChange('reciterId',this.value)">
- ${RECITERS.map(x=>`<option value="${x[0]}" ${x[0]===focusSetup.reciterId?"selected":""}>🎙 ${x[2]}</option>`).join("")}</select>`:""}
+ ${RECITERS.filter(x=>!x[3]).map(x=>`<option value="${x[0]}" ${x[0]===focusSetup.reciterId?"selected":""}>🎙 ${x[2]}</option>`).join("")}</select>`:""}
  <div class="focus-range-note">${r.error?esc(r.error)
   :"اختيارك: <b>"+esc(r.label)+"</b> • "+r.totalAyahs+" آية • صفحات "
    +r.startPage+"–"+r.endPage+"<br><small class=\"note\">الجلسة تنتهي عند نهاية اختيارك أو نهاية الوقت أو هدفك — أيهما أسبق. آخر اختيار بيتحفظ عشان تعيده بسرعة.</small>"}</div>`}
@@ -10521,7 +10607,9 @@ function vcFindSurah(s){
 const VC_RECITERS=[["العفاسي","ar.alafasy"],["مشاري","ar.alafasy"],["الحصري","ar.husary"],
  ["عبد الباسط","ar.abdulbasitmurattal"],["السديس","ar.abdurrahmaansudais"],
  ["المعيقلي","ar.mahermuaiqly"],["ماهر","ar.mahermuaiqly"],["المنشاوي","ar.minshawi"],
- ["الشاطري","ar.shaatree"],["ابو بكر","ar.shaatree"]];
+ ["الشاطري","ar.shaatree"],["ابو بكر","ar.shaatree"],
+ ["الشحات","surah.shahat"],["محمود الشحات","surah.shahat"],
+ ["السيد سعيد","surah.saeed"],["سيد سعيد","surah.saeed"]];
 function vcFindReciter(s){
  for(const r of VC_RECITERS)if(s.includes(norm(r[0])))
   return RECITERS.find(x=>x[0]===r[1])||null;
@@ -10696,7 +10784,8 @@ function runVoiceCommand(raw){
   openSurah(cmd.surah,a);
   const q=[];for(let k=a;k<total;k++)q.push({s:cmd.surah,a:k});
   setTimeout(()=>playAyahAt(cmd.surah,a,q),120);
-  reply="بشغّل لك "+Q[cmd.surah-1].name+" من الآية "+(a+1)+" بصوت "+reciter()[2];clip="play_surah_"+cmd.surah}
+  reply=isSurahReciter(reciter())?"بشغّل لك "+Q[cmd.surah-1].name+" تلاوة مجوّدة كاملة بصوت "+reciter()[2]
+   :"بشغّل لك "+Q[cmd.surah-1].name+" من الآية "+(a+1)+" بصوت "+reciter()[2];clip="play_surah_"+cmd.surah}
  else if(cmd.action==="page"){openPage(cmd.page);reply="فتحت صفحة "+cmd.page+" من المصحف";clip="open_page"}
  else if(cmd.action==="juz"){openPage(JUZ_PAGES[cmd.juz-1]);
   reply="فتحت الجزء "+cmd.juz+" — صفحة "+JUZ_PAGES[cmd.juz-1];clip="open_juz_"+cmd.juz}
@@ -11363,7 +11452,7 @@ function rqSetTimer(v){const s=ruqyahSettings();s.timerMin=v;
  if(rqSess){rqSess.timerMin=v;rqArmTimer()}
  if(view==="ruqyah")vRuqyah()}
 function rqSetReciter(id){store.set("reciter",id);
- toast("قارئ الرقية: "+reciter()[2]);if(view==="ruqyah")vRuqyah()}
+ toast("قارئ الرقية: "+ayahReciter()[2]);if(view==="ruqyah")vRuqyah()}
 function rqCount(id){return ruqyahProg().counts[id]||0}
 function rqBump(id,seg){const p=ruqyahProg();
  p.counts[id]=Math.min(seg.repeat,(p.counts[id]||0)+1);
@@ -11421,7 +11510,7 @@ function startRuqyah(fromSegId){
  rqArmTimer();
  if(view!=="ruqyah")go("ruqyah");else vRuqyah();
  rqPlayUnit();
- toast("بدأت الرقية الشرعية بصوت "+reciter()[2]+" — ربنا يشفيك ويعافيك")}
+ toast("بدأت الرقية الشرعية بصوت "+ayahReciter()[2]+" — ربنا يشفيك ويعافيك")}
 function rqArmTimer(){if(!rqSess)return;
  if(rqSess.timerId){clearInterval(rqSess.timerId);rqSess.timerId=null}
  rqSess.timerEnd=rqSess.timerMin?Date.now()+rqSess.timerMin*60000:0;
@@ -11628,7 +11717,7 @@ function rqMediaSession(seg){try{
  if(!navigator.mediaSession||typeof MediaMetadata==="undefined")return;
  navigator.mediaSession.metadata=new MediaMetadata({
   title:"الرقية الشرعية — "+(seg?seg.title:""),
-  artist:reciter()[2],album:"نُور | القرآن"});
+  artist:ayahReciter()[2],album:"نُور | القرآن"});
  navigator.mediaSession.playbackState=rqSess&&!rqSess.paused?"playing":"paused";
  navigator.mediaSession.setActionHandler("play",()=>{if(rqSess&&rqSess.paused)rqPauseToggle()});
  navigator.mediaSession.setActionHandler("pause",()=>{if(rqSess&&!rqSess.paused)rqPauseToggle()});
@@ -11656,7 +11745,7 @@ function rqPlayerHtml(){
      <option value="60" ${s.timerMin===60?"selected":""}>60 دقيقة</option></select></label>
    <label>القارئ
     <select aria-label="قارئ الرقية" onchange="rqSetReciter(this.value)">
-     ${RECITERS.map(r=>`<option value="${r[0]}" ${r[0]===reciter()[0]?"selected":""}>🎙 ${r[2]}</option>`).join("")}
+     ${RECITERS.filter(r=>!r[3]).map(r=>`<option value="${r[0]}" ${r[0]===ayahReciter()[0]?"selected":""}>🎙 ${r[2]}</option>`).join("")}
     </select></label>
   </div></div>`;
  const u=rqCurrentUnit(),segs=ruqyahSegments();
