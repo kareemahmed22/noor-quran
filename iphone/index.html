@@ -2112,7 +2112,7 @@ async function cloudUpsertProfile(){
  const fields={name:sv(session.name),email:sv(session.email),
   photo:sv(session.photo),lastSeenAt:tv(now),
   platform:sv(window.NoorAuth?"android":"web"),
-  appVersion:sv("4.06")};
+  appVersion:sv("4.07")};
  const masks=Object.keys(fields);
  if(!created){fields.createdAt=tv(now);masks.push("createdAt")}
  await cloudFs("users/"+fbAuth.uid,"PATCH",fields,masks)}
@@ -2134,7 +2134,7 @@ async function cloudPush(){
  cloudSetStatus("syncing");
  await cloudFs("users/"+fbAuth.uid+"/data/state","PATCH",
   {payload:sv(payload),updatedAt:tv(Date.now()),
-   appVersion:sv("4.06")},
+   appVersion:sv("4.07")},
   ["payload","updatedAt","appVersion"]);
  cloudSetTime("synced_at",Date.now());
  cloudSetStatus("on");return true}
@@ -3120,7 +3120,7 @@ function updBoxHtml(){
  const u=updState;
  if(!window.NoorUpdate)return'<p class="note">نسخة الويب بتتحدث بإعادة تحميل الصفحة، والتحديث التلقائي من جوه التطبيق متاح في نسخة أندرويد.</p>';
  if(u.phase==="checking")return'<p class="note">جاري فحص التحديث…</p>';
- if(u.phase==="uptodate")return'<p class="note">إنت على أحدث نسخة ✓ (إصدار '+esc(u.info&&u.info.currentVersionName||"4.06")+')</p><div class="toolbar"><button class="chip" onclick="updCheck(true)">فحص التحديث</button></div>';
+ if(u.phase==="uptodate")return'<p class="note">إنت على أحدث نسخة ✓ (إصدار '+esc(u.info&&u.info.currentVersionName||"4.07")+')</p><div class="toolbar"><button class="chip" onclick="updCheck(true)">فحص التحديث</button></div>';
  if(u.phase==="error")return'<p class="note">'+esc(updErrorText(u.info&&u.info.code))+'</p><div class="toolbar"><button class="chip" onclick="updCheck(true)">حاول تاني</button></div>';
  if(u.phase==="available"&&u.info){
   const i=u.info;
@@ -3134,7 +3134,8 @@ function updBoxHtml(){
        :'<div class="toolbar"><button class="btn" onclick="updDownload()">تنزيل وتثبيت التحديث</button><button class="chip" onclick="updLater()">بعدين</button></div>'))}
  if(u.phase==="downloading"&&u.progress){
   const p=u.progress,pc=p.percent>=0?p.percent:0;
-  return'<p class="note">جاري تنزيل التحديث… '+pc+'٪ — تقدر تطلع من التطبيق براحتك، التنزيل هيكمل في الخلفية وهتلاقي تقدمه في الإشعارات.</p><div class="progress"><i style="width:'+pc+'%"></i></div>'
+  const mb=p.total>0?' ('+(p.downloaded/1048576).toFixed(1)+' من '+(p.total/1048576).toFixed(1)+' ميجا)':"";
+  return'<p class="note">جاري تنزيل التحديث… '+pc+'٪'+mb+' — تقدر تطلع من التطبيق براحتك، التنزيل هيكمل في الخلفية وهتلاقي تقدمه في الإشعارات، ولو النت قطع هيستكمل من مكانه لوحده.</p><div class="progress"><i style="width:'+pc+'%"></i></div>'
    +'<div class="toolbar"><button class="chip" onclick="updCancel()">إيقاف مؤقت</button></div>'}
  if(u.phase==="verifying")return'<p class="note">جاري فحص سلامة ملف التحديث وتوقيعه…</p>';
  if(u.phase==="ready"){const vn=(u.progress&&u.progress.versionName)||(u.info&&u.info.versionName)||"";
@@ -3148,6 +3149,11 @@ function updBoxHtml(){
  return'<p class="note">التطبيق بيفحص التحديثات لوحده عند الفتح، وتقدر تفحص دلوقتي يدويًا.</p><div class="toolbar"><button class="chip" onclick="updCheck(true)">فحص التحديث</button></div>'}
 function updRender(){
  const box=document.getElementById("updateBox");if(box)box.innerHTML=updBoxHtml();
+ /* 4.07: progress/resume/install live inside a closed fold in
+    «المزيد» — open it whenever there is something to act on, so
+    the user never has to hunt for the download state. */
+ if(box&&["downloading","paused","cancelled","ready","needPermission","available"].includes(updState.phase)){
+  const fold=document.getElementById("updateFold");if(fold)fold.open=true}
  const b=document.getElementById("updBanner");
  if(updState.phase==="available"&&updState.info&&!updState.bannerDismissed){
   const i=updState.info;
@@ -6830,7 +6836,7 @@ function buildBackup(){
  delete storeDump.noor_fb_refresh;delete storeDump.noor_session;
  delete storeDump.noor_cloud_fallback;delete storeDump.noor_signin_diag;
  let native={};try{if(window.NoorBackup)native=JSON.parse(NoorBackup.nativeDump()||"{}")}catch(e){}
- const obj={app:"noor-quran",format:1,appVersion:"4.06",
+ const obj={app:"noor-quran",format:1,appVersion:"4.07",
   createdAt:new Date().toISOString(),data:{store:storeDump,native:native}};
  return{obj:obj,json:JSON.stringify(obj),summary:backupSummary(storeDump)}}
 function backupFilename(){const d=new Date(),p=n=>String(n).padStart(2,"0");
@@ -7054,7 +7060,7 @@ function vMore(){loadQ();const bms=store.get("bookmarks",[]),pbms=pageBookmarks(
  app.innerHTML=`
  <div class="card more-about">
   <div class="more-about-top"><div class="more-logo">${icon("moon")}</div>
-   <div><h2>نُور | القرآن</h2><div class="more-ver">إصدار 4.06 — رفيقك اليومي مع القرآن</div></div></div>
+   <div><h2>نُور | القرآن</h2><div class="more-ver">إصدار 4.07 — رفيقك اليومي مع القرآن</div></div></div>
   <p class="note">مصحف كامل وتفسير وأذان ومواقيت، حفظ وتسميع بصوتك ورفيق صوتي، حصن المسلم وقصص القرآن و«آية على مزاجك» ووضع أطفال — أغلبه بيشتغل من غير إنترنت ومن غير إعلانات.</p>
   <div class="more-chips"><span>أوفلاين</span><span>من غير إعلانات</span><span>7 قراء</span><span>604 صفحات</span></div>
   <button class="btn" onclick="openMoreFold('aboutFold')">عن التطبيق والمصادر</button>
@@ -7139,12 +7145,12 @@ function vMore(){loadQ();const bms=store.get("bookmarks",[]),pbms=pageBookmarks(
  <details class="more-fold" id="namesFold"><summary>${icon("star")} أسماء الله الحسنى<span class="chev">▾</span></summary><div class="fold-body"><div class="grid">
  ${NAMES.map((n,i)=>`<div class="name quran">${n}<small>${i+1}</small></div>`).join("")}</div></div></details>
 
- <details class="more-fold" id="aboutFold"><summary>${icon("info")} عن التطبيق والمصادر — إصدار 4.06<span class="chev">▾</span></summary><div class="fold-body">
+ <details class="more-fold" id="aboutFold"><summary>${icon("info")} عن التطبيق والمصادر — إصدار 4.07<span class="chev">▾</span></summary><div class="fold-body">
  <div class="abt-hero abt-anim">
   <div class="abt-logo">ن</div>
   <div class="abt-name">نُور | القرآن</div>
   <div class="abt-tag">مصحفك معاك… حتى من غير إنترنت</div>
-  <span class="abt-ver">إصدار 4.06</span>
+  <span class="abt-ver">إصدار 4.07</span>
  </div>
  <p class="abt-intro abt-anim" style="animation-delay:.06s">تطبيق قرآن بالعربي بيجمع اللي تحتاجه كل يوم في مكان واحد: مصحف وتفسير وتلاوة، أذان ومواقيت وقبلة، أذكار وحفظ وتسميع، وقسم رمضان. خفيف، أغلبه أوفلاين، ومن غير إعلانات، وتقدر تسجل بحساب Google عشان تقدمك يتزامن ويرجع لك على أي موبايل.</p>
  <div class="abt-owner abt-anim" style="animation-delay:.12s">
