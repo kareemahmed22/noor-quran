@@ -4,7 +4,7 @@
    next open instead of being trapped behind cache-first; the
    cache is only the offline fallback. Big data files stay
    cache-first with background refresh. */
-const CACHE = 'noor-pwa-4.09-v1';
+const CACHE = 'noor-pwa-4.10-v1';
 const CORE = [
   './', './index.html', './manifest.webmanifest', './pwa-shim.js',
   './quran.js', './hisn.js', './hadith.js', './hadith-extra.js', './tafsir.js', './tafsir2.js', './asbab.js',

@@ -2114,10 +2114,32 @@ async function cloudUpsertProfile(){
  const fields={name:sv(session.name),email:sv(session.email),
   photo:sv(session.photo),lastSeenAt:tv(now),
   platform:sv(window.NoorAuth?"android":"web"),
-  appVersion:sv("4.09")};
+  appVersion:sv("4.10")};
  const masks=Object.keys(fields);
  if(!created){fields.createdAt=tv(now);masks.push("createdAt")}
- await cloudFs("users/"+fbAuth.uid,"PATCH",fields,masks)}
+ await cloudFs("users/"+fbAuth.uid,"PATCH",fields,masks);
+ /* 4.10: remember this account's profile really exists in
+    Firestore, so a later push can never create a data/state
+    subdoc under a missing parent (a missing parent is invisible
+    in the admin list) and a failed first registration is
+    retried until it lands. */
+ try{KV.set("noor_profile_ok_"+session.id,fbAuth.uid)}catch(e){}}
+function cloudProfileOk(){
+ return !!(session&&fbAuth&&
+  KV.get("noor_profile_ok_"+session.id)===fbAuth.uid)}
+let cloudUpsertInFlight=null;
+function cloudUpsertProfileRetry(){
+ /* dedupe concurrent callers (sign-in flow + scheduled push) */
+ if(cloudUpsertInFlight)return cloudUpsertInFlight;
+ cloudUpsertInFlight=(async()=>{
+  let last=null;
+  for(let i=0;i<3;i++){
+   try{await cloudUpsertProfile();return}
+   catch(e){last=e;
+    if(e.status===403)break;
+    await new Promise(r=>setTimeout(r,1000*(i+1)*2))}}
+  throw last})().finally(()=>{cloudUpsertInFlight=null});
+ return cloudUpsertInFlight}
 function cloudCollectPayload(){
  /* Account-namespace keys only, bare names, no session/token. */
  const dump=backupStoreDump(),out={};
@@ -2134,9 +2156,10 @@ async function cloudPush(){
   cloudSetStatus("error","بياناتك أكبر من حد المزامنة — النسخة الاحتياطية من الإعدادات هي الحل.");
   return false}
  cloudSetStatus("syncing");
+ if(!cloudProfileOk())await cloudUpsertProfileRetry();
  await cloudFs("users/"+fbAuth.uid+"/data/state","PATCH",
   {payload:sv(payload),updatedAt:tv(Date.now()),
-   appVersion:sv("4.09")},
+   appVersion:sv("4.10")},
   ["payload","updatedAt","appVersion"]);
  cloudSetTime("synced_at",Date.now());
  cloudSetStatus("on");return true}
@@ -2175,22 +2198,83 @@ function cloudErrorText(e){
  if(/TOO_MANY_ATTEMPTS/i.test(m))return "محاولات كتير ورا بعض — استنى شوية ودوس «مزامنة دلوقتي». انت مسجل دخولك وبياناتك المحلية محفوظة.";
  if((e&&e.status===403)||/PERMISSION_DENIED/i.test(m))return "المزامنة اترفضت من قواعد Firestore — ابعت سكرين شوت لصاحب التطبيق. انت مسجل دخولك وبياناتك المحلية محفوظة.";
  return "المزامنة ما كملتش ("+m.slice(0,120)+") — انت مسجل دخولك وبياناتك المحلية محفوظة، دوس «مزامنة دلوقتي» تاني، ولو اتكرر ابعت سكرين شوت لصاحب التطبيق."}
+/* 4.10: a registration that never reached Firestore.
+   Karim: people sign in with Gmail but never appear in the
+   dashboard, count stuck at 18. Root cause found in code:
+   the local session is saved and the gate opens BEFORE the
+   cloud exchange finishes; if that one exchange (or the
+   profile write right after it) failed — a network hiccup
+   at first sign-in is enough — no Firebase refresh token
+   was stored, and every later open silently returned from
+   cloudAfterSignIn(null) because there was nothing to
+   refresh. The user stayed "signed in" locally forever,
+   used the app normally, and no users/{uid} profile was
+   ever created, so the dashboard could never show them.
+   Fix: profile creation is retried with backoff, each
+   later step fails independently, an account with a local
+   session but no cloud connection gets a clear one-tap
+   "complete registration" banner on every open until it
+   connects, and reconnecting (online event / next open)
+   retries automatically whenever a refresh token exists. */
+let cloudReconnectDismissed=false;
+function cloudNeedsReconnect(){
+ return !!(cloudConfigured()&&session&&!fbAuth&&
+  !KV.get("noor_fb_refresh"))}
+function cloudReconnectBanner(){
+ if(!cloudNeedsReconnect()||cloudReconnectDismissed)return;
+ if(document.getElementById("cloudReconnect"))return;
+ const el=document.createElement("div");
+ el.id="cloudReconnect";el.setAttribute("role","alert");
+ el.style.cssText="position:fixed;left:12px;right:12px;bottom:84px;"+
+  "z-index:900;background:linear-gradient(135deg,#064e3b,#041e1b);"+
+  "color:#fff;border:1px solid #c9a227;border-radius:16px;"+
+  "padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);"+
+  "font-size:15px;line-height:1.7";
+ el.innerHTML="<b>تسجيلك لسه ما اكتملش ☁️</b><br>"+
+  "انت مسجل على الجهاز ده، بس حسابك لسه ما وصلش للسحابة، "+
+  "فبياناتك مش بتتزامن. دوس مرة واحدة واختار حسابك عشان "+
+  "يكمل التسجيل وتظهر عند صاحب التطبيق."+
+  '<div style="display:flex;gap:8px;margin-top:10px">'+
+  '<button class="chip" style="background:#c9a227;color:#041e1b;'+
+  'font-weight:700" onclick="cloudReconnectNow()">'+
+  "أكمل التسجيل دلوقتي</button>"+
+  '<button class="chip" onclick="cloudReconnectLater()">'+
+  "بعدين</button></div>";
+ document.body.appendChild(el)}
+function cloudReconnectLater(){
+ cloudReconnectDismissed=true;
+ const el=document.getElementById("cloudReconnect");
+ if(el)el.remove()}
+function cloudReconnectNow(){
+ cloudReconnectLater();cloudReconnectDismissed=false;
+ googleSignIn()}
 async function cloudAfterSignIn(googleIdToken){
- if(!cloudConfigured())return;
+ if(!cloudConfigured()||!session)return;
  try{
   cloudSetStatus("syncing");
   /* 3.62: never let a previous account's Firebase session push
      this account's payload if the exchange below fails. */
   if(googleIdToken){fbAuth=null;await cloudExchange(googleIdToken);}
-  else if(!fbAuth&&!(await cloudRefresh()))return;
+  else if(!fbAuth&&!(await cloudRefresh())){
+   cloudSetStatus("error",
+    "حسابك مسجل على الجهاز بس لسه ما اتصلش بالسحابة — "+
+    "دوس «أكمل التسجيل» واختار حسابك مرة واحدة.");
+   cloudReconnectBanner();return}
   KV.remove("noor_cloud_fallback");KV.remove("noor_signin_diag");
-  await cloudUpsertProfile();
-  await cloudFetchGrants();
-  const pulled=await cloudPull();
+  const rb=document.getElementById("cloudReconnect");
+  if(rb)rb.remove();
+  /* The profile doc is what makes this user exist for the
+     dashboard: create it first, with retries, and never let
+     grants/pull/push failures mask or undo it. */
+  await cloudUpsertProfileRetry();
+  try{await cloudFetchGrants()}catch(e){}
+  let pulled=false;
+  try{pulled=await cloudPull()}catch(e){}
   await cloudPush();
   if(pulled){try{syncAdhanCity()}catch(e){}
    toast("بياناتك اتزامنت من حسابك ☁️");go(view||"home")}}
- catch(e){cloudSetStatus("error",cloudErrorText(e))}}
+ catch(e){cloudSetStatus("error",cloudErrorText(e));
+  if(cloudNeedsReconnect())cloudReconnectBanner()}}
 function cloudFallbackDiag(){return KV.get("noor_cloud_fallback")||""}
 function cloudFallbackMsg(diag){
  return "سجلت دخولك ✓ بس جلسة السحابة لسه ما اتصلتش. دوس «مزامنة دلوقتي» واختار حسابك — المحاولة بعميل المشروع الأصلي الشغال، والمزامنة بتشتغل أول ما صاحب التطبيق يعمل خطوة Safelist واحدة في Firebase. بياناتك مربوطة بحسابك على الجهاز ومحفوظة."}
@@ -2214,7 +2298,8 @@ function cloudSyncNow(){
    synced data: delete permission on data/{doc} is write-only. */
 let adminUsersCache=null,adminSort="seen",adminQuery="",
  adminConfirmUid="",adminBusyUid="",adminFilter="all",
- adminLimit=30,adminOpenUid="",adminDl=null,adminDlBusy=false,
+ adminLimit=50,adminOpenUid="",adminDl=null,adminDlBusy=false,
+ adminFetchedAt=0,adminLoading=false,
  adminGrantsCache={},adminGrantBusy="";
 function adminIsSelf(u){
  return (fbAuth&&u.uid&&u.uid===fbAuth.uid)||
@@ -2242,11 +2327,16 @@ async function cloudAdminList(){
  if(!fbAuth&&!KV.get("noor_fb_refresh")){box.innerHTML=
   '<p class="note">داش بورد المدير هتظهر أول ما جلسة السحابة تتصل — '+
   esc(cloudFallbackMsg(cloudFallbackDiag()))+'</p>';return}
+ if(adminLoading)return;adminLoading=true;
  box.innerHTML='<p class="note">جاري تحميل داش بورد المدير…</p>';
  try{
   const tok=await cloudToken();
+  /* 4.10: no user cap at all — page through the whole
+     collection until Firestore returns no nextPageToken
+     (the old loop stopped after 10 pages). Karim asked
+     for an unlimited count. */
   const docs=[];let pageToken="";
-  for(let page=0;page<10;page++){
+  for(let page=0;page<10000;page++){
    const j=await cloudJson(cloudDocUrl("users")+
     "?pageSize=1000"+(pageToken?"&pageToken="+
      encodeURIComponent(pageToken):""),
@@ -2265,16 +2355,31 @@ async function cloudAdminList(){
      here just means Karim has not published them yet) */
   adminGrantsCache={};
   try{
-   const gj=await cloudJson(cloudDocUrl("grants")+"?pageSize=1000",
-    {headers:{"Authorization":"Bearer "+tok}});
-   for(const d of (gj.documents||[])){
-    const mf=d.fields&&d.fields.perks&&d.fields.perks.mapValue&&
-     d.fields.perks.mapValue.fields||{};
-    const g={};for(const k of Object.keys(mf))if(mf[k].booleanValue)g[k]=1;
-    adminGrantsCache[String(d.name||"").split("/").pop()]=g}
+   let gToken="";
+   for(let page=0;page<10000;page++){
+    const gj=await cloudJson(cloudDocUrl("grants")+
+     "?pageSize=1000"+(gToken?"&pageToken="+
+      encodeURIComponent(gToken):""),
+     {headers:{"Authorization":"Bearer "+tok}});
+    for(const d of (gj.documents||[])){
+     const mf=d.fields&&d.fields.perks&&d.fields.perks.mapValue&&
+      d.fields.perks.mapValue.fields||{};
+     const g={};for(const k of Object.keys(mf))if(mf[k].booleanValue)g[k]=1;
+     adminGrantsCache[String(d.name||"").split("/").pop()]=g}
+    gToken=gj.nextPageToken||"";
+    if(!gToken)break}
   }catch(e){}
-  box.innerHTML=
-   '<div id="adminStats"></div>'+
+  adminFetchedAt=Date.now();
+  box.innerHTML=adminShellHtml();
+  adminLoading=false;
+  adminRenderList();adminFetchDownloads(false)}
+ catch(e){adminLoading=false;
+  box.innerHTML='<p class="note">ما قدرناش نجيب داش بورد المدير: '+
+  esc(e.message)+' — اتأكد إن قواعد Firestore منشورة وإيميل المدير مضبوط.</p>'+
+  '<div class="toolbar"><button class="chip" '+
+  'onclick="cloudAdminList()">حاول تاني ↻</button></div>'}}
+function adminShellHtml(){
+  return '<div id="adminStats"></div>'+
    '<input class="more-search" type="search" id="adminSearch" '+
    'placeholder="ابحث بالاسم أو الإيميل…" aria-label="بحث في المستخدمين" '+
    'value="'+esc(adminQuery)+'" oninput="adminSetQuery(this.value)">'+
@@ -2294,14 +2399,17 @@ async function cloudAdminList(){
    '<div id="adminList"></div>'+
    '<p class="note">الحذف من هنا بيمسح ملف المستخدم وبيانات مزامنته '+
    'من قاعدة البيانات بس، ومش بيحذف حساب Google ولا حساب Firebase '+
-   'نفسه — لو سجل دخول تاني هيتعمل له ملف جديد فاضي.</p>';
-  adminRenderList();adminFetchDownloads(false)}
- catch(e){box.innerHTML='<p class="note">ما قدرناش نجيب داش بورد المدير: '+
-  esc(e.message)+' — اتأكد إن قواعد Firestore منشورة وإيميل المدير مضبوط.</p>'}}
-function adminSetQuery(q){adminQuery=q||"";adminLimit=30;adminRenderList()}
-function adminSetFilter(f){adminFilter=f;adminLimit=30;adminRenderList()}
+   'نفسه — لو سجل دخول تاني هيتعمل له ملف جديد فاضي.</p>'}
+function adminRestore(){
+ /* 4.10: re-rendering «المزيد» wipes the loaded dashboard;
+    restore it from cache instead of refetching everyone. */
+ const box=document.getElementById("adminUsers");
+ if(!box||!adminUsersCache||box.innerHTML.trim())return;
+ box.innerHTML=adminShellHtml();adminRenderList()}
+function adminSetQuery(q){adminQuery=q||"";adminLimit=50;adminRenderList()}
+function adminSetFilter(f){adminFilter=f;adminLimit=50;adminRenderList()}
 function adminToggle(uid){adminOpenUid=adminOpenUid===uid?"":uid;adminRenderList()}
-function adminShowMore(){adminLimit+=30;adminRenderList()}
+function adminShowMore(){adminLimit+=50;adminRenderList()}
 async function adminFetchDownloads(force){
  if(adminDlBusy)return;adminDlBusy=true;
  try{const c=JSON.parse(KV.get("noor_dl_cache")||"null");if(c&&!force&&Date.now()-c.at<3600000){adminDl=c;adminRenderList();adminDlBusy=false;return}}
@@ -2313,7 +2421,7 @@ async function adminFetchDownloads(force){
   adminDl={total,per,at:Date.now(),stale:false};KV.set("noor_dl_cache",JSON.stringify(adminDl))}
  catch(e){let c=null;try{c=JSON.parse(KV.get("noor_dl_cache")||"null")}catch(_){}adminDl=c?{total:c.total,per:c.per,at:c.at,stale:true}:null}
  adminDlBusy=false;adminRenderList()}
-function adminSetSort(v){adminSort=v;adminLimit=30;adminRenderList()}
+function adminSetSort(v){adminSort=v;adminLimit=50;adminRenderList()}
 function adminVisibleUsers(){
  const q=adminQuery.trim().toLowerCase();
  let list=(adminUsersCache||[]).filter(u=>(!q||
@@ -2351,7 +2459,15 @@ function adminRenderList(){
   (dl?'<br>آخر تحديث: '+adminRel(new Date(dl.at).toISOString())+
    (dl.stale?' (رقم محفوظ، GitHub رفض الطلب دلوقتي)':"")
    :'<br>جاري جلب الرقم من GitHub…')+'</small></div></div>';
- statsBox.innerHTML=dlHtml+'<div class="adm-stats">'+
+ statsBox.innerHTML=dlHtml+
+  '<div class="toolbar" style="margin:8px 0">'+
+  '<button class="chip" onclick="cloudAdminList()">'+
+  'تحديث القائمة ↻</button>'+
+  (adminFetchedAt?'<span class="note">آخر تحديث: '+
+   new Date(adminFetchedAt).toLocaleTimeString("ar-EG",
+    {hour:"numeric",minute:"2-digit"})+
+   ' — العدد بلا حد أقصى، كل المسجلين بيظهروا</span>':"")+
+  '</div><div class="adm-stats">'+
   stat(all.length,"إجمالي المسجلين")+
   stat(all.filter(u=>within(u.createdAt,7)).length,"جدد 7 أيام")+
   stat(all.filter(u=>within(u.createdAt,30)).length,"جدد 30 يوم")+
@@ -2688,9 +2804,17 @@ function googleWebSignIn(){
   const e=document.getElementById("gisSheetErr");
   if(e){e.textContent=GOOGLE_ERRORS.WEB_ORIGIN;e.style.display="block"}})}
 if(session&&cloudConfigured()){
- if(cloudFallbackDiag()&&!KV.get("noor_fb_refresh"))
-  cloudSetStatus("error",cloudFallbackMsg(cloudFallbackDiag()));
- else setTimeout(()=>cloudAfterSignIn(null),1500)}
+ /* 4.10: always retry on open — the old fallback branch
+    skipped the retry exactly for the accounts whose first
+    registration never reached Firestore. */
+ setTimeout(()=>cloudAfterSignIn(null),1500);
+ let cloudOnlineAt=0;
+ window.addEventListener("online",()=>{
+  if(!session||!cloudConfigured())return;
+  if(Date.now()-cloudOnlineAt<30000)return;
+  cloudOnlineAt=Date.now();
+  if(KV.get("noor_fb_refresh")||fbAuth)cloudAfterSignIn(null);
+  else cloudReconnectBanner()})}
 /* ---------- 3.91/3.95: mandatory Google sign-in gate ----------
    Karim: everyone signs in with Gmail before using the app —
    3.95 removed the "continue for now" escape entirely, so there
@@ -3122,7 +3246,7 @@ function updBoxHtml(){
  const u=updState;
  if(!window.NoorUpdate)return'<p class="note">نسخة الويب بتتحدث بإعادة تحميل الصفحة، والتحديث التلقائي من جوه التطبيق متاح في نسخة أندرويد.</p>';
  if(u.phase==="checking")return'<p class="note">جاري فحص التحديث…</p>';
- if(u.phase==="uptodate")return'<p class="note">إنت على أحدث نسخة ✓ (إصدار '+esc(u.info&&u.info.currentVersionName||"4.09")+')</p><div class="toolbar"><button class="chip" onclick="updCheck(true)">فحص التحديث</button></div>';
+ if(u.phase==="uptodate")return'<p class="note">إنت على أحدث نسخة ✓ (إصدار '+esc(u.info&&u.info.currentVersionName||"4.10")+')</p><div class="toolbar"><button class="chip" onclick="updCheck(true)">فحص التحديث</button></div>';
  if(u.phase==="error")return'<p class="note">'+esc(updErrorText(u.info&&u.info.code))+'</p><div class="toolbar"><button class="chip" onclick="updCheck(true)">حاول تاني</button></div>';
  if(u.phase==="available"&&u.info){
   const i=u.info;
@@ -6880,7 +7004,7 @@ function buildBackup(){
  delete storeDump.noor_fb_refresh;delete storeDump.noor_session;
  delete storeDump.noor_cloud_fallback;delete storeDump.noor_signin_diag;
  let native={};try{if(window.NoorBackup)native=JSON.parse(NoorBackup.nativeDump()||"{}")}catch(e){}
- const obj={app:"noor-quran",format:1,appVersion:"4.09",
+ const obj={app:"noor-quran",format:1,appVersion:"4.10",
   createdAt:new Date().toISOString(),data:{store:storeDump,native:native}};
  return{obj:obj,json:JSON.stringify(obj),summary:backupSummary(storeDump)}}
 function backupFilename(){const d=new Date(),p=n=>String(n).padStart(2,"0");
@@ -7099,12 +7223,18 @@ function filterMore(q){q=(q||"").trim().toLowerCase();let any=false;
  document.querySelectorAll(".more-group").forEach(g=>{const vis=[...g.querySelectorAll(".more-tile")].some(t=>t.style.display!=="none");g.style.display=vis?"":"none"});
  document.querySelectorAll(".more-fold").forEach(f=>{f.style.display=q?"none":""});
  const e=document.getElementById("moreEmpty");if(e)e.style.display=any?"none":"block"}
-function openMoreFold(id){const d=document.getElementById(id);if(!d)return;d.open=true;d.scrollIntoView({behavior:"smooth",block:"start"})}
+function openMoreFold(id){const d=document.getElementById(id);if(!d)return;d.open=true;d.scrollIntoView({behavior:"smooth",block:"start"});
+ /* 4.10: opening «حسابي» as admin loads the dashboard fresh
+    (at most once a minute) so the count is never stale. */
+ if(id==="accountFold"&&cloudIsAdmin()){
+  if(adminUsersCache&&Date.now()-adminFetchedAt<=60000)
+   setTimeout(()=>adminRestore(),60);
+  else setTimeout(()=>cloudAdminList(),250)}}
 function vMore(){loadQ();const bms=store.get("bookmarks",[]),pbms=pageBookmarks(),kh=store.get("khatma",null);
  app.innerHTML=`
  <div class="card more-about">
   <div class="more-about-top"><div class="more-logo">${icon("moon")}</div>
-   <div><h2>نُور | القرآن</h2><div class="more-ver">إصدار 4.09 — رفيقك اليومي مع القرآن</div></div></div>
+   <div><h2>نُور | القرآن</h2><div class="more-ver">إصدار 4.10 — رفيقك اليومي مع القرآن</div></div></div>
   <p class="note">مصحف كامل وتفسير وأذان ومواقيت، حفظ وتسميع بصوتك ورفيق صوتي، حصن المسلم وقصص القرآن و«آية على مزاجك» ووضع أطفال — أغلبه بيشتغل من غير إنترنت ومن غير إعلانات.</p>
   <div class="more-chips"><span>أوفلاين</span><span>من غير إعلانات</span><span>7 قراء</span><span>604 صفحات</span></div>
   <button class="btn" onclick="openMoreFold('aboutFold')">عن التطبيق والمصادر</button>
@@ -7189,12 +7319,12 @@ function vMore(){loadQ();const bms=store.get("bookmarks",[]),pbms=pageBookmarks(
  <details class="more-fold" id="namesFold"><summary>${icon("star")} أسماء الله الحسنى<span class="chev">▾</span></summary><div class="fold-body"><div class="grid">
  ${NAMES.map((n,i)=>`<div class="name quran">${n}<small>${i+1}</small></div>`).join("")}</div></div></details>
 
- <details class="more-fold" id="aboutFold"><summary>${icon("info")} عن التطبيق والمصادر — إصدار 4.09<span class="chev">▾</span></summary><div class="fold-body">
+ <details class="more-fold" id="aboutFold"><summary>${icon("info")} عن التطبيق والمصادر — إصدار 4.10<span class="chev">▾</span></summary><div class="fold-body">
  <div class="abt-hero abt-anim">
   <div class="abt-logo">ن</div>
   <div class="abt-name">نُور | القرآن</div>
   <div class="abt-tag">مصحفك معاك… حتى من غير إنترنت</div>
-  <span class="abt-ver">إصدار 4.09</span>
+  <span class="abt-ver">إصدار 4.10</span>
  </div>
  <p class="abt-intro abt-anim" style="animation-delay:.06s">تطبيق قرآن بالعربي بيجمع اللي تحتاجه كل يوم في مكان واحد: مصحف وتفسير وتلاوة، أذان ومواقيت وقبلة، أذكار وحفظ وتسميع، وقسم رمضان. خفيف، أغلبه أوفلاين، ومن غير إعلانات، وتقدر تسجل بحساب Google عشان تقدمك يتزامن ويرجع لك على أي موبايل.</p>
  <div class="abt-owner abt-anim" style="animation-delay:.12s">
@@ -7216,7 +7346,7 @@ function vMore(){loadQ();const bms=store.get("bookmarks",[]),pbms=pageBookmarks(
  <details class="abt-src"><summary>${icon("scroll")} مصادر المحتوى<span class="chev">▾</span></summary><div class="abt-src-body">
  <p class="note">المصحف كاملًا بالنص العثماني والتفسير الميسر مضمّن جوه التطبيق وبيشتغل من غير نت،
  والأذكار والمواقيت والقبلة وأسماء الله كمان أوفلاين.
- التلاوة بسبعة قراء مرتلين آية آية (العفاسي والحصري وعبد الباسط والسديس والمعيقلي والمنشاوي والشاطري) وقارئين مجوّدين للسورة كاملة: الشيخ محمود الشحات أنور (50 سورة) والشيخ السيد سعيد (38 سورة)، تسجيلاتهما بتتبث من Internet Archive ومحتاجة نت أو تنزيل أوفلاين، ومفيش لهما مصحف آية آية متاح فمقاطع الآية (الحفظ والرقية ومشاركة الآية) بصوت قارئ مرتل كما هو مكتوب عند الاختيار
+ التلاوة بسبعة قراء مرتلين آية آية (العفاسي والحصري وعبد الباسط والسديس والمعيقلي والمنشاوي والشاطري) وقارئين مجوّدين للسورة كاملة: الشيخ محمود الشحات أنور (85 سورة) والشيخ السيد سعيد (57 سورة)، تسجيلاتهما بتتبث من Internet Archive ومحتاجة نت أو تنزيل أوفلاين، ومفيش لهما مصحف آية آية متاح فمقاطع الآية (الحفظ والرقية ومشاركة الآية) بصوت قارئ مرتل كما هو مكتوب عند الاختيار
  بتتشغل أونلاين آية آية من Islamic Network CDN، وتقدر تنزّل أي سورة أوفلاين باختيارك.
  نص المصحف من AlQuran Cloud (quran-uthmani)، وتقسيم الصفحات 604 صفحة (مصحف المدينة) من بيانات AlQuran Cloud واتحقق منه بعينات معروفة.
  التفسير الموسع: تفسير السعدي (تيسير الكريم الرحمن) من Quran.com API، مضمّن كاملًا أوفلاين، والآيات المفسرة ضمن ما قبلها موضحة كده.
